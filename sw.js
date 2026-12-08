@@ -1,6 +1,6 @@
 // Guarda o app no aparelho para funcionar sem internet.
-const CACHE = 'agenda-rx-v4';
-const ARQS = ['./', './index.html', './manifest.webmanifest', './logo.png', './apple-touch-icon.png', './icon-192.png', './icon-512.png',
+const CACHE = 'agenda-rx-v5';
+const ARQS = ['./', './index.html', './manifest.webmanifest', './logo.png', './rodape.jpg', './apple-touch-icon.png', './icon-192.png', './icon-512.png',
   './fonts/barlow-condensed-latin-600-normal.woff2', './fonts/barlow-condensed-latin-700-normal.woff2',
   './fonts/inter-latin-400-normal.woff2', './fonts/inter-latin-500-normal.woff2', './fonts/inter-latin-600-normal.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQS))); self.skipWaiting(); });
