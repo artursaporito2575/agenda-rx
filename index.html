@@ -70,13 +70,42 @@ body.locked #login{display:grid}
   <div id="lerro" role="alert"></div>
  </form>
 </section>
+<style>
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:20px}
+@media(max-width:700px){.duo{grid-template-columns:minmax(0,1fr)}}
+.resumo{background:var(--panel);border-radius:14px;padding:16px}
+.rt{font:700 24px/1.1 "Barlow Condensed",sans-serif}
+.seg{display:flex;height:12px;border-radius:99px;overflow:hidden;margin:12px 0 10px;background:var(--line)}
+.seg span{display:block;min-width:4px}
+.cnts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.cnts div{display:grid}.cnts b{font:700 26px/1.1 "Barlow Condensed",sans-serif}.cnts span{font-size:13px;color:var(--mut)}
+.prox{margin:12px 0 0;font-size:15px}.prox b{color:var(--acc)}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin-top:10px}.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.vb{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px;height:190px;margin-top:14px}
+.vc{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:0}
+.vw{flex:1;width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-height:0}
+.vt{font-weight:700;font-size:13px;white-space:nowrap;margin-bottom:3px}
+.vs{width:72%;max-width:46px;display:flex;flex-direction:column-reverse;border-radius:6px 6px 0 0;overflow:hidden}
+.vs i{display:block;min-height:2px}
+.vl{font-size:12px;color:var(--mut);white-space:nowrap}.vc.hj .vl{color:var(--acc);font-weight:700}
+@media(max-width:480px){.vt{font-size:11px}.vl{font-size:11px}.vb{gap:4px}}
+.hrow{display:grid;grid-template-columns:9em minmax(0,1fr) 7.5em;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.hrow .seg{margin:0;height:14px;background:transparent}
+.hrow .pc{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px}
+@media(max-width:520px){.hrow{grid-template-columns:minmax(0,1fr) 6.5em}.hrow .seg{grid-column:1/-1;grid-row:2}}
+.vers{display:grid;gap:8px;max-height:52vh;overflow:auto}
+.ver{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+@media(max-width:520px){#tabs{gap:0}#tabs a{padding:12px 6px 11px;font-size:14px}}
+.tpag th,.tpag td{padding:8px 6px}
+.alerta{background:var(--reds);color:var(--ink);border-radius:12px;padding:12px 14px;margin:0 0 12px}
+</style>
 <header class="top"><div class="wrap hd">
  <div class="brand">
   <img src="logo.png" width="58" height="58" alt="RX Rebuild Xperience" style="display:block;flex:none">
   <div><h1>Agenda do Personal</h1><p id="st">Dados salvos neste aparelho</p></div>
  </div>
  <button class="sair" id="sair" type="button">Sair</button>
- <nav id="tabs"><a href="#hoje">Hoje</a><a href="#agenda">Agenda</a><a href="#alunos">Alunos</a><a href="#pagamentos">Pagamentos</a></nav>
+ <nav id="tabs"><a href="#hoje">Hoje</a><a href="#agenda">Agenda</a><a href="#alunos">Alunos</a><a href="#pagamentos">Pagamentos</a><a href="#relatorios">Relatórios</a></nav>
 </div></header>
 
 <style>
@@ -168,8 +197,8 @@ function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LK)||'null');if
 async function put(col,o){const arr=S[col],i=arr.findIndex(x=>x.id===o.id);if(i<0)arr.push(o);else arr[i]=o;saveLocal();render()}
 async function del(col,id){S[col]=S[col].filter(x=>x.id!==id);saveLocal();render()}
 function selo(){try{if(!navigator.setAppBadge)return;const t=hoje(),n=S.pags.filter(p=>!p.pago&&diff(p.venc,t)<=aviso).length;n?navigator.setAppBadge(n):navigator.clearAppBadge()}catch(e){}}
-function init(){loadLocal();resumo();selo();render()}
-function exportar(){const txt=JSON.stringify({app:'agenda-do-personal',versao:1,gerado:new Date().toISOString(),...S});const nomeArq='backup-agenda-'+hoje()+'.json';
+function init(){loadLocal();resumo();selo();render();bkSalvar().then(()=>{if(view()==='hoje')render()})}
+function exportar(){try{localStorage.setItem(EXT(),hoje())}catch(e){}const txt=JSON.stringify({app:'agenda-do-personal',versao:1,gerado:new Date().toISOString(),...S});const nomeArq='backup-agenda-'+hoje()+'.json';
  if(window.Android&&Android.compartilhar){Android.compartilhar(nomeArq,txt);return}
  const arq=new File([txt],nomeArq,{type:'application/json'});
  if(navigator.canShare&&navigator.canShare({files:[arq]})){navigator.share({files:[arq],title:'Backup Agenda do Personal'}).catch(()=>{});return}
@@ -177,7 +206,51 @@ function exportar(){const txt=JSON.stringify({app:'agenda-do-personal',versao:1,
  abrir('backup',`<h3>Backup</h3><p class="mut" style="margin:0">Copie o texto abaixo e guarde num lugar seguro.</p><textarea readonly style="min-height:200px">${esc(txt)}</textarea>${foot()}`)}
 function restaurar(txt){let j;try{j=JSON.parse(txt)}catch(e){status('Arquivo de backup inválido.');return}
  if(!j||!Array.isArray(j.alunos)||!Array.isArray(j.pags)||!Array.isArray(j.aulas)){status('Esse arquivo não é um backup da Agenda do Personal.');return}
- S.alunos=j.alunos;S.aulas=j.aulas;S.pags=j.pags;saveLocal();render();status('Backup restaurado: '+S.alunos.length+' alunos.')}
+ bkSalvar('Antes de restaurar arquivo',true).finally(()=>{S.alunos=j.alunos;S.aulas=j.aulas;S.pags=j.pags;saveLocal();render();status('Backup restaurado: '+S.alunos.length+' alunos.')})}
+/* ---------- backup automático (até 8 versões neste aparelho) ---------- */
+const BK_MAX=8;let bkCache=[];
+function idb(){return new Promise((ok,er)=>{try{const r=indexedDB.open('agenda-rx',1);r.onupgradeneeded=()=>r.result.createObjectStore('snaps',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>er(r.error)}catch(e){er(e)}})}
+async function bkTx(modo,fn){const d=await idb();return new Promise((ok,er)=>{const tx=d.transaction('snaps',modo),st=tx.objectStore('snaps');const r=fn(st);tx.oncomplete=()=>ok(r&&r.result);tx.onerror=()=>er(tx.error)})}
+async function bkList(){try{const all=await bkTx('readonly',st=>st.getAll());bkCache=(all||[]).filter(x=>x.u===LK).sort((a,b)=>a.quando<b.quando?1:-1)}catch(e){bkCache=[]}return bkCache}
+function assin(o){const t=JSON.stringify(o);let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return t.length+':'+h}
+async function bkSalvar(motivo,forcar){
+ if(!S.alunos.length&&!S.aulas.length&&!S.pags.length)return;
+ const l=await bkList(),sig=assin(S),dia=hoje();
+ if(!forcar&&l.length&&(l[0].dia===dia||l[0].sig===sig))return;
+ const snap={id:LK+'|'+Date.now(),u:LK,quando:new Date().toISOString(),dia,sig,motivo:motivo||'Automático',dados:JSON.parse(JSON.stringify(S))};
+ try{await bkTx('readwrite',st=>st.put(snap));const nl=await bkList();for(const x of nl.slice(BK_MAX))await bkTx('readwrite',st=>st.delete(x.id));await bkList()}catch(e){}
+ if(view()==='hoje')render();
+}
+const qtd=d=>`${d.alunos.length} alunos · ${d.aulas.length} aulas · ${d.pags.length} cobranças`;
+function dataHora(iso){const d=new Date(iso);return`${pad(d.getDate())}/${pad(d.getMonth()+1)} às ${pad(d.getHours())}:${pad(d.getMinutes())}`}
+async function verVersoes(){await bkList();
+ abrir('versoes',`<h3>Backups automáticos</h3><p class="mut small" style="margin:0">O app guarda sozinho uma versão por dia (quando há mudanças), até ${BK_MAX}. Antes de restaurar, o estado atual também é guardado.</p>
+ <div class="vers">${bkCache.length?bkCache.map((x,i)=>`<div class="ver"><div><b>${dataHora(x.quando)}</b>${i===0?' <span class="chip pago">mais recente</span>':''}<br><span class="small mut">${esc(x.motivo)} · ${qtd(x.dados)}</span></div>
+ <div class="row"><button type="button" class="btn sm" data-a="bk-baixar" data-id="${esc(x.id)}">Baixar</button><button type="button" class="btn sm" data-a="bk-rest" data-id="${esc(x.id)}">Restaurar</button></div></div>`).join(''):'<p class="mut">Ainda não há versões. A primeira é criada quando houver dados cadastrados.</p>'}</div>
+ <div class="row sp"><button type="button" class="btn sm" data-a="bk-agora">Guardar versão agora</button><button type="button" class="btn" data-a="fechar">Fechar</button></div>`)}
+async function bkRestaurar(id){const x=bkCache.find(v=>v.id===id);if(!x)return;await bkSalvar('Antes de restaurar',true);
+ S.alunos=x.dados.alunos||[];S.aulas=x.dados.aulas||[];S.pags=x.dados.pags||[];saveLocal();dlg.close();render();status('Versão de '+dataHora(x.quando)+' restaurada.')}
+const EXT=()=>'pt-ext:'+LK;
+function diasExt(){try{const v=localStorage.getItem(EXT());return v?diff(hoje(),v):null}catch(e){return null}}
+setInterval(()=>bkSalvar(),30*60*1000);
+
+/* ---------- aulas: situação e resumos ---------- */
+const agora=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+function aSt(x){const s=x.st||'agendada';if(s!=='agendada')return s;const t=hoje();return(x.data<t||(x.data===t&&(x.hora||'00:00')<agora()))?'semreg':'afazer'}
+const AST={feita:['Realizadas','var(--ok)'],falta:['Faltas','var(--red)'],afazer:['A fazer','var(--acc)'],semreg:['Sem registro','#9aa1ad']};
+function contar(l){const c={feita:0,falta:0,afazer:0,semreg:0};for(const x of l)c[aSt(x)]++;return c}
+const segs=(c,ks)=>(ks||Object.keys(AST)).filter(k=>c[k]).map(k=>`<span style="flex:${c[k]};background:${AST[k][1]}" title="${AST[k][0]}: ${c[k]}"></span>`).join('');
+const legenda=ks=>`<div class="leg">${ks.map(k=>`<span><i style="background:${AST[k][1]}"></i>${AST[k][0]}</span>`).join('')}</div>`;
+const horas=l=>(l.reduce((t,x)=>t+(+x.dur||60),0)/60).toLocaleString('pt-BR',{maximumFractionDigits:1})+' h';
+function resumoAulas(l,titulo,extra){const c=contar(l),n=l.length;
+ return`<div class="resumo"><div class="row sp"><b class="rt">${titulo}</b><span class="mut small">${n} ${n===1?'aula':'aulas'} · ${horas(l)}</span></div>
+ <div class="seg">${segs(c)}</div><div class="cnts">${Object.keys(AST).map(k=>`<div><b style="color:${AST[k][1]}">${c[k]}</b><span>${AST[k][0]}</span></div>`).join('')}</div>${extra||''}</div>`}
+function colunas(itens,mx,lbl,top,hj){return`<div class="vb" style="--n:${itens.length}">${itens.map((c,i)=>{const tot=Object.values(c).reduce((a,b)=>a+b,0),p=tot/mx*100;
+ return`<div class="vc ${hj===i?'hj':''}"><div class="vw"><span class="vt">${top(i,tot)}</span><div class="vs" style="height:calc(${p}% - ${p*0.22}px)">${Object.keys(c).filter(k=>c[k]).map(k=>`<i style="flex:${c[k]};background:${(AST[k]||PST[k])[1]}"></i>`).join('')}</div></div><span class="vl">${lbl(i)}</span></div>`}).join('')}</div>`}
+const PST={rec:['Recebido','var(--ok)'],pend:['A receber','var(--amb)'],venc:['Vencido','var(--red)']};
+const brlk=v=>v>=1000?'R$ '+(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil':brl(v).replace(',00','');
+let relSem=8;
+
 /* ---------- regras ---------- */
 function st(p){if(p.pago)return'pago';const d=diff(p.venc,hoje());return d<0?'vencido':d<=aviso?'proximo':'aberto'}
 function stTxt(p){const s=st(p),d=diff(p.venc,hoje());
@@ -221,6 +294,9 @@ function vHoje(){
  <div class="kpi ${atr.length?'al':''}"><span class="small mut">Em atraso (${atr.length})</span><b>${brl(sum(atr))}</b></div>
  <div class="kpi"><span class="small mut">Aulas hoje</span><b>${aulas.length}</b></div></div>`;
  if(!S.alunos.length)return h+`<div class="empty sec"><p>Comece cadastrando seus alunos com o valor e o dia de vencimento da mensalidade.</p><div class="row" style="justify-content:center"><button class="btn pri" data-a="novo-aluno">Cadastrar primeiro aluno</button><label class="btn" style="display:inline-flex">Restaurar backup<input id="arq" type="file" accept=".json,application/json,text/plain,*/*" style="display:none"></label></div></div>`;
+ {const ws=semIni(t),wl=S.aulas.filter(x=>x.data>=ws&&x.data<=addD(ws,6)),px=aulas.find(x=>aSt(x)==='afazer');
+  h+=`<div class="duo">${resumoAulas(aulas,'Aulas de hoje',px?`<p class="prox">Próxima: <b>${esc(px.hora)}</b> · ${nome(m,px.alunoId)}</p>`:(aulas.length?'<p class="prox mut">Nenhuma aula restante hoje.</p>':''))}
+  ${resumoAulas(wl,'Esta semana',`<p class="prox"><a class="lk" href="#agenda" data-a="sem" data-n="0">Ver semana na agenda</a></p>`)}</div>`}
  if(falt.length)h+=`<div class="banner row sp"><span><b>${falt.length} ${falt.length>1?'alunos ativos estão':'aluno ativo está'} sem mensalidade de ${compNome(c)}.</b></span><button class="btn pri sm" data-a="gerar" data-c="${c}">Gerar mensalidades</button></div>`;
  h+=`<section class="sec"><div class="row sp"><h2>Avisos de vencimento</h2><label class="row small" style="font-weight:500">Avisar com
  <select id="aviso" style="width:auto;min-height:38px">${[1,2,3,5,7,10].map(n=>`<option ${n===aviso?'selected':''}>${n}</option>`).join('')}</select> dias de antecedência</label></div>${bAuto()}`;
@@ -228,8 +304,9 @@ function vHoje(){
   :`<div class="empty">Nenhuma mensalidade vencida ou vencendo nos próximos ${aviso} dias.</div>`;
  h+=`</section><section class="sec"><div class="row sp"><h2>Aulas de hoje</h2><button class="btn sm" data-a="nova-aula" data-d="${t}">Nova aula</button></div>`;
  h+=aulas.length?`<div class="list">${aulas.map(x=>slot(x,m)).join('')}</div>`:`<div class="empty">Nenhuma aula marcada para hoje.</div>`;
- h+=`</section><section class="sec"><h2>Backup dos dados</h2><p class="mut small" style="margin:0 0 10px">Os dados ficam só neste aparelho. Faça um backup de vez em quando e guarde no Google Drive ou mande para você no WhatsApp.</p>
- <div class="row"><button class="btn" data-a="exportar">Fazer backup</button><label class="btn" style="display:inline-flex">Restaurar backup<input id="arq" type="file" accept=".json,application/json,text/plain,*/*" style="display:none"></label></div>`;
+ h+=`</section><section class="sec"><h2>Backup dos dados</h2>${(()=>{const de=diasExt();return de===null||de>7?`<div class="alerta small"><b>${de===null?'Você ainda não fez um backup externo.':'Último backup externo há '+de+' dias.'}</b> Os backups automáticos ficam neste aparelho; para não perder nada se trocar ou perder o celular, toque em Fazer backup e guarde no iCloud.</div>`:''})()}
+ <p class="small" style="margin:0 0 10px"><b>Backup automático ligado:</b> ${bkCache.length} de ${BK_MAX} versões guardadas${bkCache[0]?' · última em '+dataHora(bkCache[0].quando):''}.</p>
+ <div class="row"><button class="btn" data-a="versoes">Ver versões</button><button class="btn" data-a="exportar">Fazer backup externo</button><label class="btn" style="display:inline-flex">Restaurar backup<input id="arq" type="file" accept=".json,application/json,text/plain,*/*" style="display:none"></label></div>`;
  return h+'</section>';
 }
 function slot(x,m){const s=x.st||'agendada';
@@ -241,8 +318,12 @@ function vAgenda(){
  const n=S.aulas.filter(x=>x.data>=semana&&x.data<=fim).length;
  let h=`<div class="row sp"><div><p class="mut" style="margin:0">Semana · ${n} ${n===1?'aula':'aulas'}</p><h2 class="hero">${tit}</h2></div>
  <div class="row"><button class="btn sm" data-a="sem" data-n="-7">‹ Anterior</button><button class="btn sm" data-a="sem" data-n="0">Esta semana</button><button class="btn sm" data-a="sem" data-n="7">Próxima ›</button><button class="btn pri sm" data-a="nova-aula" data-d="${semana<=t&&t<=fim?t:semana}">Nova aula</button></div></div><div class="sec">`;
+ {const wl=S.aulas.filter(x=>x.data>=semana&&x.data<=fim),dias=[...Array(7)].map((_,i)=>addD(semana,i)),cs=dias.map(d=>contar(S.aulas.filter(x=>x.data===d)));
+  const mx=Math.max(1,...cs.map(c=>Object.values(c).reduce((a,b)=>a+b,0))),al=new Set(wl.filter(x=>aSt(x)==='feita').map(x=>x.alunoId)).size;
+  h+=`<div class="duo" style="margin-top:0">${resumoAulas(wl,'Resumo da semana',`<p class="prox mut">${al} ${al===1?'aluno atendido':'alunos atendidos'}</p>`)}
+  <div class="resumo"><b class="rt">Aulas por dia</b>${colunas(cs,mx,i=>{const dt=parse(dias[i]);return DIA[dt.getDay()]+' '+dt.getDate()},(i,tot)=>tot||'',dias.indexOf(t))}${legenda(['feita','falta','afazer','semreg'])}</div></div>`}
  for(let i=0;i<7;i++){const dd=addD(semana,i),dt=parse(dd),l=S.aulas.filter(x=>x.data===dd).sort((p,q)=>p.hora<q.hora?-1:1);
-  h+=`<div class="day ${dd===t?'today':''}"><div class="dl"><b>${DIA[dt.getDay()]} ${dt.getDate()}</b><span>${dd===t?'hoje':MES[dt.getMonth()]}</span></div><div>${l.map(x=>slot(x,m)).join('')}<button class="btn sm" style="margin-top:8px" data-a="nova-aula" data-d="${dd}">+ Aula</button></div></div>`}
+  h+=`<div class="day ${dd===t?'today':''}"><div class="dl"><b>${DIA[dt.getDay()]} ${dt.getDate()}</b><span>${dd===t?'hoje':MES[dt.getMonth()]}</span>${l.length?`<span style="display:block;margin-top:4px;font-weight:600;color:var(--ink)">${l.length} ${l.length===1?'aula':'aulas'}</span>`:''}</div><div>${l.map(x=>slot(x,m)).join('')}<button class="btn sm" style="margin-top:8px" data-a="nova-aula" data-d="${dd}">+ Aula</button></div></div>`}
  return h+'</div>';
 }
 function sitAluno(a){const ps=S.pags.filter(p=>p.alunoId===a.id&&!p.pago).sort((x,y)=>x.venc<y.venc?-1:1);
@@ -270,7 +351,30 @@ function vPags(){
  <td><b>${nome(m,p.alunoId)}</b></td><td>${esc(p.desc||'Mensalidade')}</td><td>${dm(p.venc)}</td><td class="n">${brl(p.pago?(p.valorPago??p.valor):p.valor)}</td><td>${chip(p)}</td>
  <td><div class="row">${pagActs(p,m)}<button class="btn sm" data-a="edit-pag" data-id="${esc(p.id)}">Editar</button></div></td></tr>`).join('')}</tbody></table></div>`;
 }
-const V={hoje:vHoje,agenda:vAgenda,alunos:vAlunos,pagamentos:vPags};
+function vRel(){
+ const t=hoje(),m=AL(),s0=semIni(t),ini=addD(s0,-7*(relSem-1));
+ const per=S.aulas.filter(x=>x.data>=ini&&x.data<=t),c=contar(per),base=c.feita+c.falta,pres=base?Math.round(c.feita/base*100):null;
+ const sems=[...Array(relSem)].map((_,i)=>addD(ini,7*i)),cs=sems.map(s=>{const k=contar(S.aulas.filter(x=>x.data>=s&&x.data<=addD(s,6)&&x.data<=t));return{feita:k.feita,falta:k.falta,semreg:k.semreg}});
+ const mxS=Math.max(1,...cs.map(k=>k.feita+k.falta+k.semreg));
+ const rows=S.alunos.map(a=>{const l=per.filter(x=>x.alunoId===a.id),k=contar(l),b=k.feita+k.falta;return{a,k,n:k.feita+k.falta+k.semreg,p:b?Math.round(k.feita/b*100):null,b}}).filter(r=>r.n).sort((x,y)=>(y.p??-1)-(x.p??-1)||y.n-x.n);
+ const mxA=Math.max(1,...rows.map(r=>r.n));
+ const meses=[...Array(6)].map((_,i)=>addM(t.slice(0,7),i-5)),pg=meses.map(cm=>{const l=S.pags.filter(p=>p.comp===cm);return{cm,rec:sum(l.filter(p=>p.pago)),pend:sum(l.filter(p=>!p.pago&&p.venc>=t)),venc:sum(l.filter(p=>!p.pago&&p.venc<t))}});
+ const mxP=Math.max(1,...pg.map(x=>x.rec+x.pend+x.venc)),recT=pg.reduce((a,x)=>a+x.rec,0),totT=pg.reduce((a,x)=>a+x.rec+x.pend+x.venc,0),vencT=pg.reduce((a,x)=>a+x.venc,0);
+ let h=`<div class="row sp"><div><p class="mut" style="margin:0">Relatórios</p><h2 class="hero">Frequência e pagamentos</h2></div>
+ <label class="row small" style="font-weight:500">Período das aulas <select id="relsem" style="width:auto;min-height:38px">${[4,8,12].map(n=>`<option value="${n}" ${n===relSem?'selected':''}>Últimas ${n} semanas</option>`).join('')}</select></label></div>
+ <div class="kpis"><div class="kpi"><span class="small mut">Presença média</span><b>${pres===null?'—':pres+'%'}</b></div>
+ <div class="kpi"><span class="small mut">Aulas realizadas</span><b>${c.feita}</b></div>
+ <div class="kpi ${c.falta?'al':''}"><span class="small mut">Faltas</span><b>${c.falta}</b></div>
+ <div class="kpi"><span class="small mut">Recebido em 6 meses</span><b>${brlk(recT)}</b></div></div>`;
+ h+=`<section class="sec"><h2>Aulas por semana</h2><p class="mut small" style="margin:0">Presença = realizadas ÷ (realizadas + faltas). Aulas sem registro não entram na conta.</p>
+ ${per.length?colunas(cs,mxS,i=>dm(sems[i]),(i,tot)=>tot||'',sems.indexOf(s0))+legenda(['feita','falta','semreg']):'<div class="empty" style="margin-top:12px">Nenhuma aula no período.</div>'}</section>`;
+ h+=`<section class="sec"><h2>Frequência por aluno</h2>${rows.length?`<div class="list">${rows.map(r=>`<div class="hrow"><b>${esc(r.a.nome)}</b><div class="seg" style="width:${r.n/mxA*100}%">${segs(r.k,['feita','falta','semreg'])}</div><span class="pc">${r.p===null?'—':`<b>${r.p}%</b>`} · ${r.k.feita}/${r.b||0}</span></div>`).join('')}</div>${legenda(['feita','falta','semreg'])}`:'<div class="empty">Marque as aulas como Realizada ou Faltou na Agenda para ver a frequência de cada aluno.</div>'}</section>`;
+ h+=`<section class="sec"><h2>Pagamentos por mês</h2><p class="mut small" style="margin:0">${totT?`${Math.round(recT/totT*100)}% do previsto nos últimos 6 meses já foi recebido${vencT?` · ${brl(vencT)} vencido`:''}.`:'Sem cobranças nos últimos 6 meses.'}</p>
+ ${totT?colunas(pg.map(x=>({rec:x.rec,pend:x.pend,venc:x.venc})).map(o=>({rec:Math.round(o.rec),pend:Math.round(o.pend),venc:Math.round(o.venc)})),mxP,i=>MES[+meses[i].slice(5)-1],(i,tot)=>tot?brlk(tot):'',5)+`<div class="leg">${Object.keys(PST).map(k=>`<span><i style="background:${PST[k][1]}"></i>${PST[k][0]}</span>`).join('')}</div>`:''}
+ ${totT?`<table class="tpag" style="margin-top:14px"><thead><tr><th>Mês</th><th>Recebido</th><th>A receber</th><th>Vencido</th></tr></thead><tbody>${pg.slice().reverse().map(x=>`<tr><td>${compNome(x.cm)}</td><td class="n">${brl(x.rec)}</td><td class="n">${brl(x.pend)}</td><td class="n">${brl(x.venc)}</td></tr>`).join('')}</tbody></table>`:''}</section>`;
+ return h;
+}
+const V={hoje:vHoje,agenda:vAgenda,alunos:vAlunos,pagamentos:vPags,relatorios:vRel};
 function view(){const h=location.hash.slice(1);return V[h]?h:'hoje'}
 function render(){
  const v=view(),f=document.activeElement&&document.activeElement.id;
@@ -319,6 +423,10 @@ document.addEventListener('click',async e=>{const w=e.target.closest('a[data-p]'
  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
  if(a==='fechar')return dlg.close();
  if(a==='exportar')return exportar();
+ if(a==='versoes')return verVersoes();
+ if(a==='bk-agora'){await bkSalvar('Guardada manualmente',true);return verVersoes()}
+ if(a==='bk-baixar'){const x=bkCache.find(v=>v.id===id);if(x){const txt=JSON.stringify({app:'agenda-do-personal',versao:1,gerado:x.quando,...x.dados});const f=new File([txt],'backup-agenda-'+x.dia+'.json',{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(()=>{});else{const u=URL.createObjectURL(f),l=document.createElement('a');l.href=u;l.download=f.name;document.body.appendChild(l);l.click();l.remove()}}return}
+ if(a==='bk-rest'){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Confirmar';return}return bkRestaurar(id)}
  if(a==='selo'){try{Notification.requestPermission().then(()=>{selo();render()})}catch(x){}return}
  if(a==='acess'){try{Android.abrirAcessibilidade()}catch(x){}return}
  if(a==='infoapp'){try{Android.abrirInfoApp()}catch(x){}return}
@@ -340,7 +448,7 @@ document.addEventListener('click',async e=>{const w=e.target.closest('a[data-p]'
   if(k==='aula')await del('aulas',id);if(k==='pag')await del('pags',id)}
 });
 document.addEventListener('input',e=>{if(e.target.id==='busca'){busca=e.target.value;render()}});
-document.addEventListener('change',e=>{if(e.target.id==='arq'&&e.target.files[0]){const r=new FileReader();r.onload=()=>restaurar(String(r.result));r.readAsText(e.target.files[0]);return}if(e.target.id==='aviso'){aviso=+e.target.value;try{localStorage.setItem('pt-aviso',aviso)}catch(x){}resumo();render()}});
+document.addEventListener('change',e=>{if(e.target.id==='relsem'){relSem=+e.target.value;render();return}if(e.target.id==='arq'&&e.target.files[0]){const r=new FileReader();r.onload=()=>restaurar(String(r.result));r.readAsText(e.target.files[0]);return}if(e.target.id==='aviso'){aviso=+e.target.value;try{localStorage.setItem('pt-aviso',aviso)}catch(x){}resumo();render()}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 let dia=hoje();setInterval(()=>{if(hoje()!==dia){dia=hoje();render()}},60000);
