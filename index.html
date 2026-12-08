@@ -32,7 +32,7 @@ h1,h2,h3,.big{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;li
 .scroll{overflow-x:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0!important;padding:3px 0!important;padding-inline-start:8em!important;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
-</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body class="locked">
 
 <style>
 .top{background:var(--head);color:#fff;position:sticky;top:0;z-index:5;padding-top:env(safe-area-inset-top)}
@@ -45,11 +45,37 @@ h1,h2,h3,.big{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;li
 #tabs a:hover{color:#fff}#tabs a[aria-current=page]{color:#fff;border-color:var(--acc)}
 #tabs a:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 </style>
+<style>
+body.locked .top,body.locked main{display:none}
+#login{display:none;min-height:100vh;min-height:100dvh;background:#000;color:#fff;place-items:center;padding:24px max(6vw,20px)}
+body.locked #login{display:grid}
+#login form{width:min(380px,100%);display:grid;gap:14px}
+#login img{display:block;margin:0 auto 6px}
+#login h2{font-size:34px;text-align:center}
+#login p{margin:0;text-align:center;color:#b9bec8;font-size:15px}
+#login label{color:#d6d9df}
+#login input{background:#111;border-color:#333;color:#fff}
+#lerro{color:#ff8b8b;min-height:1.4em;text-align:center;font-size:15px}
+.sair{position:absolute;top:calc(14px + env(safe-area-inset-top));right:max(4vw,16px);background:transparent;color:#c9ced6;border:1px solid #3a3d44;border-radius:10px;min-height:38px;padding:0 12px;font:600 14px Inter,sans-serif;cursor:pointer}
+.top .hd{position:relative}
+</style>
+<section id="login" aria-label="Entrar">
+ <form id="flogin" autocomplete="on">
+  <img src="logo.png" width="96" height="96" alt="RX Rebuild Xperience">
+  <h2>Agenda do Personal</h2>
+  <p>Acesso restrito. Entre com seu usuário e senha.</p>
+  <label>Usuário<input id="luser" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+  <label>Senha<input id="lpass" name="password" type="password" autocomplete="current-password" required></label>
+  <button class="btn pri" id="lbtn">Entrar</button>
+  <div id="lerro" role="alert"></div>
+ </form>
+</section>
 <header class="top"><div class="wrap hd">
  <div class="brand">
   <img src="logo.png" width="58" height="58" alt="RX Rebuild Xperience" style="display:block;flex:none">
   <div><h1>Agenda do Personal</h1><p id="st">Dados salvos neste aparelho</p></div>
  </div>
+ <button class="sair" id="sair" type="button">Sair</button>
  <nav id="tabs"><a href="#hoje">Hoje</a><a href="#agenda">Agenda</a><a href="#alunos">Alunos</a><a href="#pagamentos">Pagamentos</a></nav>
 </div></header>
 
@@ -135,7 +161,7 @@ const nome=(m,id)=>esc(m[id]?.nome||'Aluno removido');
 const status=t=>{$('#st').textContent=t};
 
 /* ---------- armazenamento ---------- */
-const LK='pt-agenda-v1';
+let LK='pt-agenda-v1';
 function resumo(){try{if(window.Android&&Android.salvarResumo){const m=AL();Android.salvarResumo(JSON.stringify({aviso,itens:S.pags.filter(p=>!p.pago).map(p=>{const a=m[p.alunoId];return{id:p.id,nome:a?.nome||'Aluno',tel:telWa(a),valor:+p.valor||0,venc:p.venc,desc:p.tipo==='avulso'?(p.desc||'Avulso'):'Mensalidade '+compNome(p.comp),msgAntes:a?msgWa(p,a,false):'',msgAtraso:a?msgWa(p,a,true):''}})}))}}catch(e){}}
 function saveLocal(){setTimeout(selo,0);try{localStorage.setItem(LK,JSON.stringify(S));localStorage.setItem('pt-salvo',new Date().toISOString())}catch(e){status('Não foi possível salvar no celular.')}resumo()}
 function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LK)||'null');if(j)for(const k in S)S[k]=Array.isArray(j[k])?j[k]:[]}catch(e){}}
@@ -318,7 +344,28 @@ document.addEventListener('change',e=>{if(e.target.id==='arq'&&e.target.files[0]
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 let dia=hoje();setInterval(()=>{if(hoje()!==dia){dia=hoje();render()}},60000);
-render();init();
+/* ---------- acesso (usuário e senha) ---------- */
+const SK='pt-sessao';
+const b64d=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+const b64e=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+async function derivar(senha,sal,it){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(senha),'PBKDF2',false,['deriveBits']);
+ return b64e(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:b64d(sal),iterations:it},k,256))}
+async function lista(){const r=await fetch('usuarios.json',{cache:'no-store'});if(!r.ok)throw new Error('lista');const j=await r.json();return Array.isArray(j.usuarios)?j.usuarios:[]}
+function entrar(u){LK='pt-agenda-v1:'+u;
+ try{if(!localStorage.getItem(LK)&&localStorage.getItem('pt-agenda-v1')){localStorage.setItem(LK,localStorage.getItem('pt-agenda-v1'));localStorage.removeItem('pt-agenda-v1')}}catch(e){}
+ document.body.classList.remove('locked');init();status(u+' · dados salvos neste aparelho')}
+function sair(){try{localStorage.removeItem(SK)}catch(e){}location.reload()}
+$('#sair').addEventListener('click',sair);
+$('#flogin').addEventListener('submit',async e=>{e.preventDefault();const u=$('#luser').value.trim().toLowerCase(),p=$('#lpass').value;
+ const er=$('#lerro'),bt=$('#lbtn');er.textContent='';bt.disabled=true;bt.textContent='Verificando…';
+ try{const l=await lista(),x=l.find(v=>v.u===u);
+  if(x&&await derivar(p,x.s,x.i)===x.h){try{localStorage.setItem(SK,u)}catch(e){}$('#lpass').value='';entrar(u)}
+  else er.textContent='Usuário ou senha incorretos.'}
+ catch(e){er.textContent=crypto.subtle?'Sem conexão. Conecte-se à internet para o primeiro acesso.':'Abra pelo endereço https do app.'}
+ bt.disabled=false;bt.textContent='Entrar'});
+let sessao=null;try{sessao=localStorage.getItem(SK)}catch(e){}
+if(sessao){entrar(sessao);lista().then(l=>{if(!l.some(v=>v.u===sessao))sair()}).catch(()=>{})}
+else{render();setTimeout(()=>{try{$('#luser').focus()}catch(e){}},50)}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
